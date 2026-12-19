@@ -1,0 +1,38 @@
+name: Build offline iPad app
+on:
+  push:
+    branches: [ipad-offline-build]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile for iPad and package
+        run: |
+          set -eu
+          unzip -q Study90.swiftpm.zip
+          APP=Payload/Study90.app
+          mkdir -p "$APP"
+          cp Study90.swiftpm/index.html "$APP/"
+          xcrun --sdk iphoneos swiftc -swift-version 5 -parse-as-library -target arm64-apple-ios16.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -O Study90.swiftpm/StudyApp.swift -o "$APP/Study90"
+          python3 - <<'PY'
+          import plistlib
+          with open('Payload/Study90.app/Info.plist','wb') as f:
+              plistlib.dump(dict(CFBundleDisplayName='随机过程',CFBundleIdentifier='io.github.moonite0307.study90',CFBundleExecutable='Study90',CFBundleName='Study90',CFBundlePackageType='APPL',CFBundleVersion='1',CFBundleShortVersionString='1.0',MinimumOSVersion='16.0',LSRequiresIPhoneOS=True,CFBundleSupportedPlatforms=['iPhoneOS'],UIDeviceFamily=[1,2],UILaunchScreen={},UISupportedInterfaceOrientations=['UIInterfaceOrientation'+s for s in ['Portrait','PortraitUpsideDown','LandscapeLeft','LandscapeRight']],CFBundleIconFiles=['AppIcon60x60','AppIcon76x76','AppIcon83.5x83']),f)
+          PY
+          for item in 120:60x60@2x 180:60x60@3x 152:76x76@2x 167:83.5x83@2x; do
+            sips -z "${item%:*}" "${item%:*}" icon512.png --out "$APP/AppIcon${item#*:}.png"
+          done
+          plutil -lint "$APP/Info.plist"
+          file "$APP/Study90"
+          zip -qr Study90-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Study90-iPad
+          path: Study90-unsigned.ipa
+          retention-days: 5
